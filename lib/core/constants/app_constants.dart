@@ -2,7 +2,7 @@
 abstract final class AppConstants {
   static const String appVersion = '1.1.0';
   static const String repositoryUrl =
-      'https://github.com/bedirulu/Flutter_Exams';
+      'https://github.com/bedirulu/Soft-Eng-Project--Flutter-pdf-reader-BedirULU-AhmetGokoglu';
 
   // Persistence key prefixes and keys
   static const String lastPageKeyPrefix = 'son_sayfa_';

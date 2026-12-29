@@ -1,5 +1,8 @@
 # Study PDF Reader (`Flutter_Exams`)
 
+**Canlı Demo (GitHub Pages — kurulumsuz):** https://bedirulu.github.io/Soft-Eng-Project--Flutter-pdf-reader-BedirULU-AhmetGokoglu/  
+**GitHub Deposu:** https://github.com/bedirulu/Soft-Eng-Project--Flutter-pdf-reader-BedirULU-AhmetGokoglu
+
 A modular, cross-platform **Active PDF Study Assistant** engineered in Flutter according to our Software Engineering course reference curriculum (IEEE 830 SRS, IEEE 1016 SDD, IEEE 1012-1998 Validation Test Plan, UML / DFD / Data Dictionary / PSPEC / CSPEC, WBS / PERT / Gantt, Risk Exposure, ACM/IEEE Code of Ethics, and System Engineering).
 
 ---
