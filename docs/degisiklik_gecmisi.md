@@ -1,3 +1,5 @@
+> **ARŞİV / ESKİ SÜRÜM NOTU (`v1.0`):** Bu belge, yeniden yapılandırma öncesi `v1.0` değişiklik notlarını içerir. Güncel (`v1.1.0+1`) değişiklik, SPR ve URL açma akışı (`InAppWebScreen` / `launchUrl` adaptörü) için [`docs/04_SOFTWARE_TESTING_AND_QA.md`](04_SOFTWARE_TESTING_AND_QA.md) ve [`docs/02_SYSTEM_ARCHITECTURE_AND_DESIGN.md`](02_SYSTEM_ARCHITECTURE_AND_DESIGN.md) belgelerine bakın.
+
 # PDF Okuyucu – Değişiklik Geçmişi
 
 Bu doküman, projede yapılan önemli değişiklikleri güncel davranışa göre özetler.

@@ -1,7 +1,7 @@
-# UML Diagrams & Behavioral Models
+# UML, DFD & System Hierarchy Models
 ## Study PDF Reader (`Flutter_Exams`)
 
-All diagrams below accurately model the refactored production codebase in `lib/`.
+All diagrams below accurately match the `v1.1.0+1` codebase in `lib/`.
 
 ---
 
@@ -70,10 +70,16 @@ classDiagram
         +openSamplePdf() Future~void~
         +openPdfBytes(bytes, fileName) Future~void~
         +toggleReadingMode() void
+        +toggleAutoScroll(onAdvancePage) void
+        +stopAutoScroll() void
         +toggleBookmark(page) Future~void~
         +addNote(selectedText, noteText) Future~void~
+        +deleteNote(id) Future~void~
         +addHighlight(selectedText, colorName, colorValue) Future~void~
+        +deleteHighlight(id) Future~void~
         +addVocabularyWord(word) Future~void~
+        +removeVocabularyWord(word) Future~void~
+        +extractLoadedDocumentText() String
         +exportReport(format) String
         +clearPassiveEffects() void
     }
@@ -90,6 +96,10 @@ classDiagram
         +saveNotes(fileName, notes) Future~void~
         +loadHighlights(fileName) Future~List~TextHighlight~~
         +saveHighlights(fileName, highlights) Future~void~
+        +loadVocabulary() Future~List~String~~
+        +saveVocabulary(vocabulary) Future~void~
+        +loadRecentFiles() Future~List~RecentFile~~
+        +saveRecentFiles(recentFiles) Future~void~
     }
 
     class SharedPrefsStorageRepository
@@ -113,7 +123,7 @@ classDiagram
 
     class ExternalLinkService {
         <<interface>>
-        +openUri(context, uri) Future~void~
+        +openUri(context, uri, preferInAppWebView, inAppWebViewBuilder) Future~void~
         +shareText(text, subject) Future~void~
     }
 
@@ -138,6 +148,14 @@ classDiagram
         +fromJson(json) TextHighlight
     }
 
+    class RecentFile {
+        +String fileName
+        +DateTime openedAt
+        +int totalPages
+        +toJson() Map
+        +fromJson(json) RecentFile
+    }
+
     class ReaderSettings {
         +bool isDarkMode
         +String languageCode
@@ -154,15 +172,30 @@ classDiagram
         +tickOneSecond() ReadingStats
     }
 
+    class Formatters {
+        <<utility>>
+        +formatDuration(totalSeconds) String
+        +calculateReadingProgress(activePage, totalPages) double
+        +buildWormBookTrack(activePage, totalPages, steps) String
+        +neutralizeCsvFormula(value) String
+        +escapeCsvField(value) String
+        +escapeSafeCsvField(value) String
+    }
+
     class ReportExporter {
-        <<service>>
-        +export(format, ...) String
+        <<dispatcher>>
+        +export(format, fileName, bookmarks, vocabulary, notes, highlights, l10n) String
     }
 
     class AiPromptBuilder {
-        <<service>>
-        +buildPrompt(text, action, languageCode) String
+        <<dispatcher>>
+        +truncateForQuery(rawText, maxLength) String
+        +isAllowedWebUri(uri) bool
+        +buildPrompt(selectedText, action, languageCode) String
         +buildAiUri(prompt, provider) Uri
+        +buildTranslateUri(text, sourceLang, targetLang) Uri
+        +buildSearchUri(text, languageCode) Uri
+        +buildTdkUri(text) Uri
     }
 
     DevSecOpsReader --> ReaderController : owns
@@ -174,7 +207,10 @@ classDiagram
     ReaderController --> ReadingStats : tracks
     ReaderController "1" *-- "0..*" StudyNote : manages
     ReaderController "1" *-- "0..*" TextHighlight : manages
+    ReaderController "1" *-- "0..*" RecentFile : tracks
     ReaderController ..> ReportExporter : delegates export
+    ReportExporter ..> Formatters : uses CSV safety
+    ExternalLinkService ..> AiPromptBuilder : validates http/https
     ReaderStorageRepository <|.. SharedPrefsStorageRepository
     ReaderStorageRepository <|.. InMemoryStorageRepository
 ```
@@ -238,7 +274,7 @@ sequenceDiagram
     else Ask AI (ChatGPT / Gemini)
         User->>Sheet: Tap "AI" -> Choose provider & action
         Home->>Ext: openUri(AiPromptBuilder.buildAiUri(...))
-        Note over Ext: Embedded WebView on Mobile;<br/>External Browser on Windows/Web
+        Note over Ext: Validates http/https scheme.<br/>Embedded WebView on Mobile;<br/>External Browser on Windows/Web
     end
 ```
 
@@ -269,7 +305,7 @@ sequenceDiagram
 
 ---
 
-## 4. State Machine Diagram (Reading Session Lifecycle)
+## 4. State Machine Diagram / STD (Reading Session Lifecycle)
 
 ```mermaid
 stateDiagram-v2
@@ -296,8 +332,18 @@ stateDiagram-v2
 
 ## 5. Persistence Entity-Relationship (ER) Diagram
 
+*(Note: `fileName` serves as the logical document key in `SharedPreferences`; two distinct files with identical names currently collide. `READER_SETTINGS` and `VOCABULARY_WORD` are intentionally app-global stores across all PDFs.)*
+
 ```mermaid
 erDiagram
+    APP_GLOBAL_STORE ||--|| READER_SETTINGS : "stores"
+    APP_GLOBAL_STORE ||--o{ VOCABULARY_WORD : "stores globally"
+    APP_GLOBAL_STORE ||--o{ PDF_DOCUMENT : "tracks recent (max 10)"
+
+    APP_GLOBAL_STORE {
+        string scope PK "app-local SharedPreferences"
+    }
+
     READER_SETTINGS {
         bool isDarkMode
         string languageCode
@@ -306,7 +352,7 @@ erDiagram
     }
 
     PDF_DOCUMENT {
-        string fileName PK
+        string fileName PK "logical key"
         int lastPage
         int totalPages
         datetime openedAt
@@ -337,7 +383,7 @@ erDiagram
     }
 
     VOCABULARY_WORD {
-        string term PK
+        string term PK "global, deduplicated"
     }
 
     PDF_DOCUMENT ||--o{ BOOKMARK : "has"
@@ -362,11 +408,84 @@ flowchart TD
     Action -->|Select Text| Sheet[Open Selection Action Sheet]
     Sheet --> Sub{Action Type}
     Sub -->|Highlight / Note / Vocab| Save[Update Controller & Persist JSON]
-    Sub -->|Translate / Search / TDK / AI| Launch[Open WebView or Browser]
+    Sub -->|Translate / Search / TDK / AI| Launch[Validate URL & Open WebView/Browser]
     Action -->|Toggle Speed Read| RSVP[Extract Text & Run WPM Reader]
-    Action -->|Open Workspace| Export[Review Items & Copy TXT / CSV / MD]
+    Action -->|Open Workspace| Export[Review Items & Copy TXT / Safe CSV / MD]
     Save --> Read
     Launch --> Read
     RSVP --> Read
     Export --> End([Study Session Saved])
+```
+
+---
+
+## 7. Data Flow Diagrams (DFD — Reference Slides p. 23, 26–27)
+
+### 7.1 DFD Level 0 (Context Diagram)
+
+```mermaid
+flowchart LR
+    User(["Student / User"])
+    Device(["Device Hardware<br/>(Storage, Accelerometer, Vibrator)"])
+    Web(["External Web Services<br/>(Translate, Google, TDK, ChatGPT, Gemini)"])
+    Sys(["Study PDF Reader<br/>System (0)"])
+
+    User -->|"PDF choice, selections, notes, settings"| Sys
+    Sys -->|"Rendered PDF, RSVP words, stats, reports"| User
+    Device -->|"PDF bytes, motion events"| Sys
+    Sys -->|"JSON persistence, haptic/wakelock"| Device
+    Sys -->|"Bounded HTTPS lookup/prompt URL"| Web
+    Web -->|"Web page view"| User
+```
+
+### 7.2 DFD Level 1
+
+```mermaid
+flowchart TD
+    User(["Student"])
+    Store[("D1: Local Storage<br/>(SharedPreferences)")]
+    Ext(["External Web/AI"])
+
+    P1["1.0 Load & Parse PDF"]
+    P2["2.0 Manage Annotations<br/>& Bookmarks"]
+    P3["3.0 Track Session Metrics<br/>& Inactivity Alerts"]
+    P4["4.0 Build Safe Lookup<br/>& AI URLs"]
+    P5["5.0 Generate Export<br/>Reports (TXT/CSV/MD)"]
+
+    User -->|"File / Demo request"| P1
+    P1 -->|"Read lastPage & items"| Store
+    P1 -->|"Document bytes & text"| P3
+    User -->|"Highlight / Note / Vocab / Bookmark"| P2
+    P2 <-->|"JSON Read/Write"| Store
+    User -->|"Pointer / Motion"| P3
+    P3 -->|"Time, tokens, overlays"| User
+    User -->|"Selected passage"| P4
+    P4 -->|"Validated HTTPS URL"| Ext
+    Store -->|"Stored study artifacts"| P5
+    P5 -->|"Clipboard TXT / Safe CSV / MD"| User
+```
+
+---
+
+## 8. System Hierarchy & Environment Diagram (Reference Slides p. 172–173)
+
+```mermaid
+flowchart TD
+    subgraph Env["Operational Environment (Network, OS, Human Operator)"]
+        subgraph Host["User Device (Android / iOS / Desktop / Browser)"]
+            OS["OS Services (FilePicker, Clipboard, Share, WebView, Sensors)"]
+            subgraph App["Study PDF Reader Application"]
+                Pres["Presentation Layer (UI & Overlays)"]
+                AppL["Application Layer (ReaderController)"]
+                Dom["Domain Layer (Models, Exporter, PromptBuilder)"]
+                Data["Data Layer (Repos & Platform Adapters)"]
+            end
+        end
+        Cloud["External Web Services (Translate, Google, TDK, ChatGPT, Gemini, pdf.js CDN)"]
+    end
+    Pres --> AppL
+    AppL --> Dom
+    AppL --> Data
+    Data --> OS
+    Data --> Cloud
 ```

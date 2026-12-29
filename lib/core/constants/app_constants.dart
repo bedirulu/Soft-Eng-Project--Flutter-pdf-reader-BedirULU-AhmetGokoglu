@@ -31,6 +31,15 @@ abstract final class AppConstants {
   static const int maxRecentFiles = 10;
   static const int maxIdleTimelineSecond = 81;
 
+  // RSVP speed reader bounds (WPM)
+  static const double minSpeedReaderWpm = 100;
+  static const double maxSpeedReaderWpm = 700;
+  static const double defaultSpeedReaderWpm = 220;
+
+  // Secure coding & input bounds
+  static const int maxPromptSourceLength = 1500;
+  static const Set<String> allowedWebSchemes = <String>{'http', 'https'};
+
   /// Timed emoji progression displayed during prolonged user inactivity.
   static const Map<int, String> idleEmojiTimeline = <int, String>{
     0: '🤨',

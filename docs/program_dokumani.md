@@ -1,3 +1,5 @@
+> **ARŞİV / ESKİ SÜRÜM NOTU (`v1.0`):** Bu belge, yeniden yapılandırma öncesi tek dosyalı (`lib/main.dart`) sürüme ait tarihsel Türkçe dokümantasyondur. Güncel (`v1.1.0+1`) mimari, URL akışı, test ve güvenlik bilgileri için [`docs/01`–`06`](01_SOFTWARE_REQUIREMENTS_SPECIFICATION.md) belgelerine ve [`README.md`](../README.md) dosyasına bakın.
+
 # PDF Okuyucu – Program Dokümantasyonu
 
 ## 1) Genel Bakış

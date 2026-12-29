@@ -108,20 +108,20 @@ abstract final class ReportExporter {
       sb.writeln('bookmark,$page,,');
     }
     for (final String word in vocabulary) {
-      sb.writeln('vocabulary,,${Formatters.escapeCsvField(word)},');
+      sb.writeln('vocabulary,,${Formatters.escapeSafeCsvField(word)},');
     }
     for (final StudyNote note in notes) {
       sb.writeln(
         'note,${note.page},'
-        '${Formatters.escapeCsvField(note.selectedText)},'
-        '${Formatters.escapeCsvField(note.noteText)}',
+        '${Formatters.escapeSafeCsvField(note.selectedText)},'
+        '${Formatters.escapeSafeCsvField(note.noteText)}',
       );
     }
     for (final TextHighlight highlight in highlights) {
       sb.writeln(
         'highlight,${highlight.page},'
-        '${Formatters.escapeCsvField(highlight.selectedText)},'
-        '${Formatters.escapeCsvField(highlight.colorName)}',
+        '${Formatters.escapeSafeCsvField(highlight.selectedText)},'
+        '${Formatters.escapeSafeCsvField(highlight.colorName)}',
       );
     }
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_projesi/core/constants/app_constants.dart';
 import 'package:pdf_projesi/core/localization/app_localizations.dart';
 import 'package:pdf_projesi/core/utils/formatters.dart';
 import 'package:pdf_projesi/domain/models/reader_settings.dart';
@@ -39,6 +40,25 @@ void main() {
       expect(Formatters.escapeCsvField('hello, world'), '"hello, world"');
       expect(Formatters.escapeCsvField('say "hi"'), '"say ""hi"""');
       expect(Formatters.escapeCsvField('line1\nline2'), '"line1\nline2"');
+    });
+
+    test('escapeSafeCsvField neutralizes spreadsheet formula injection', () {
+      expect(Formatters.neutralizeCsvFormula('=1+1'), "'=1+1");
+      expect(Formatters.neutralizeCsvFormula('+SUM(A1)'), "'+SUM(A1)");
+      expect(Formatters.neutralizeCsvFormula('-10'), "'-10");
+      expect(Formatters.neutralizeCsvFormula('@cmd'), "'@cmd");
+      expect(Formatters.neutralizeCsvFormula('\ttab'), "'\ttab");
+      expect(Formatters.neutralizeCsvFormula('\rcr'), "'\rcr");
+      expect(Formatters.escapeSafeCsvField('=HYPERLINK("x","y")'), '"\'=HYPERLINK(""x"",""y"")"');
+      expect(Formatters.escapeSafeCsvField('safe text'), 'safe text');
+    });
+
+    test('AppConstants bounds are internally consistent', () {
+      expect(AppConstants.minSpeedReaderWpm, lessThan(AppConstants.defaultSpeedReaderWpm));
+      expect(AppConstants.defaultSpeedReaderWpm, lessThan(AppConstants.maxSpeedReaderWpm));
+      expect(AppConstants.minInactivityMinutes, lessThan(AppConstants.maxInactivityMinutes));
+      expect(AppConstants.minAutoScrollSeconds, lessThan(AppConstants.maxAutoScrollSeconds));
+      expect(AppConstants.maxPromptSourceLength, greaterThan(100));
     });
   });
 

@@ -43,6 +43,19 @@ abstract final class Formatters {
     return sb.toString();
   }
 
+  /// Neutralizes spreadsheet formula injection prefixes (`=`, `+`, `-`, `@`,
+  /// tab, or carriage return) by prepending a single quote before CSV export.
+  static String neutralizeCsvFormula(String value) {
+    if (value.isEmpty) {
+      return value;
+    }
+    const String dangerousPrefixes = '=+-@\t\r';
+    if (dangerousPrefixes.contains(value[0])) {
+      return "'$value";
+    }
+    return value;
+  }
+
   /// Escapes a field according to RFC 4180 so commas, quotes, and newlines
   /// never corrupt exported CSV files.
   static String escapeCsvField(String value) {
@@ -56,5 +69,10 @@ abstract final class Formatters {
     }
     final String escaped = value.replaceAll('"', '""');
     return '"$escaped"';
+  }
+
+  /// Sanitizes against CSV formula injection and applies RFC 4180 escaping.
+  static String escapeSafeCsvField(String value) {
+    return escapeCsvField(neutralizeCsvFormula(value));
   }
 }

@@ -6,6 +6,7 @@ import 'package:pdf_projesi/data/services/device_feedback_service.dart';
 import 'package:pdf_projesi/data/services/pdf_picker_service.dart';
 import 'package:pdf_projesi/main.dart';
 import 'package:pdf_projesi/presentation/screens/speed_reader_screen.dart';
+import 'package:pdf_projesi/presentation/widgets/selection_action_sheet.dart';
 
 void main() {
   DevSecOpsReader buildTestApp({InMemoryStorageRepository? storage}) {
@@ -134,5 +135,77 @@ void main() {
     await tester.tap(find.text('Pause'));
     await tester.pump();
     expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('SelectionActionSheet exposes actions, color palette, and vocab callback', (
+    WidgetTester tester,
+  ) async {
+    String? highlightedColor;
+    bool vocabAdded = false;
+    bool translateCalled = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          backgroundColor: Colors.blueGrey.shade900,
+          body: SelectionActionSheet(
+            selectedText: 'Modular Design',
+            l10n: const AppLocalizations('en'),
+            onTranslate: () => translateCalled = true,
+            onSearch: () {},
+            onTdk: () {},
+            onAddNote: () {},
+            onOpenAi: () {},
+            onShare: () {},
+            onHighlight: (String colorName, int _) => highlightedColor = colorName,
+            onAddToVocabulary: () => vocabAdded = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Translate'), findsOneWidget);
+    expect(find.text('Search'), findsOneWidget);
+    expect(find.text('TDK'), findsOneWidget);
+    expect(find.text('Highlight'), findsOneWidget);
+    expect(find.text('Note'), findsOneWidget);
+    expect(find.text('AI'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+
+    await tester.tap(find.text('Translate'));
+    expect(translateCalled, isTrue);
+
+    await tester.tap(find.text('Highlight'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick Color:'), findsOneWidget);
+    await tester.tap(find.text('Save Word'));
+    expect(vocabAdded, isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey<String>('palette-app'),
+        home: Scaffold(
+          backgroundColor: Colors.blueGrey.shade900,
+          body: SelectionActionSheet(
+            key: const ValueKey<String>('palette-test'),
+            selectedText: 'Modular Design',
+            l10n: const AppLocalizations('en'),
+            onTranslate: () {},
+            onSearch: () {},
+            onTdk: () {},
+            onAddNote: () {},
+            onOpenAi: () {},
+            onShare: () {},
+            onHighlight: (String colorName, int _) => highlightedColor = colorName,
+            onAddToVocabulary: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Highlight'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CircleAvatar).first);
+    expect(highlightedColor, 'Yellow');
   });
 }

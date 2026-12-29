@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 
 /// Rapid Serial Visual Presentation (RSVP) speed reading screen displaying
@@ -25,7 +26,7 @@ class _SpeedReaderScreenState extends State<SpeedReaderScreen> {
 
   Timer? _timer;
   int _index = 0;
-  double _wpm = 220;
+  double _wpm = AppConstants.defaultSpeedReaderWpm;
   bool _isPlaying = true;
 
   @override
@@ -165,8 +166,8 @@ class _SpeedReaderScreenState extends State<SpeedReaderScreen> {
                   Expanded(
                     child: Slider(
                       value: _wpm,
-                      min: 100,
-                      max: 700,
+                      min: AppConstants.minSpeedReaderWpm,
+                      max: AppConstants.maxSpeedReaderWpm,
                       divisions: 60,
                       label: '${_wpm.round()} WPM',
                       onChanged: (double value) {

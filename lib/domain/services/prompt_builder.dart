@@ -1,16 +1,39 @@
+import '../../core/constants/app_constants.dart';
+
 enum AiActionType { explain, summarize, discuss }
 
 enum AiProvider { chatGpt, gemini }
 
 /// Builds structured prompts and external lookup URLs for selected PDF passages.
+/// Enforces input length bounds and parameter encoding for safe URL handling.
 abstract final class AiPromptBuilder {
+  static final RegExp _langCodePattern = RegExp(r'^[a-zA-Z]{2,8}(-[a-zA-Z]{2,4})?$');
+
+  /// Normalizes and bounds external query/prompt text to prevent excessively
+  /// long URLs or resource exhaustion when users select huge passages.
+  static String truncateForQuery(
+    String rawText, {
+    int maxLength = AppConstants.maxPromptSourceLength,
+  }) {
+    final String clean = rawText.trim();
+    if (clean.length <= maxLength) {
+      return clean;
+    }
+    return clean.substring(0, maxLength).trimRight();
+  }
+
+  /// Validates whether [uri] uses an allowed web scheme (`http` or `https`).
+  static bool isAllowedWebUri(Uri uri) {
+    return AppConstants.allowedWebSchemes.contains(uri.scheme.toLowerCase());
+  }
+
   /// Builds an instructional prompt tailored to [action] and [languageCode].
   static String buildPrompt(
     String selectedText,
     AiActionType action, {
     String languageCode = 'tr',
   }) {
-    final String clean = selectedText.trim();
+    final String clean = truncateForQuery(selectedText);
     switch (languageCode) {
       case 'en':
         switch (action) {
@@ -45,7 +68,9 @@ abstract final class AiPromptBuilder {
 
   /// Returns the target web URL for launching [provider] with [prompt].
   static Uri buildAiUri(String prompt, AiProvider provider) {
-    final String encoded = Uri.encodeQueryComponent(prompt);
+    final String encoded = Uri.encodeQueryComponent(
+      truncateForQuery(prompt, maxLength: AppConstants.maxPromptSourceLength + 200),
+    );
     switch (provider) {
       case AiProvider.chatGpt:
         return Uri.parse('https://chatgpt.com/?q=$encoded');
@@ -59,9 +84,15 @@ abstract final class AiPromptBuilder {
     String sourceLang = 'auto',
     String targetLang = 'tr',
   }) {
-    final String encoded = Uri.encodeComponent(text.trim());
+    final String safeSource = _langCodePattern.hasMatch(sourceLang)
+        ? sourceLang.toLowerCase()
+        : 'auto';
+    final String safeTarget = _langCodePattern.hasMatch(targetLang)
+        ? targetLang.toLowerCase()
+        : 'tr';
+    final String encoded = Uri.encodeComponent(truncateForQuery(text));
     return Uri.parse(
-      'https://translate.google.com/?sl=$sourceLang&tl=$targetLang&text=$encoded&op=translate',
+      'https://translate.google.com/?sl=$safeSource&tl=$safeTarget&text=$encoded&op=translate',
     );
   }
 
@@ -71,12 +102,14 @@ abstract final class AiPromptBuilder {
       'es' => 'qué es',
       _ => 'nedir',
     };
-    final String query = Uri.encodeQueryComponent('${text.trim()} $suffix');
+    final String query = Uri.encodeQueryComponent(
+      '${truncateForQuery(text)} $suffix',
+    );
     return Uri.parse('https://www.google.com/search?q=$query');
   }
 
   static Uri buildTdkUri(String text) {
-    final String query = Uri.encodeQueryComponent(text.trim());
+    final String query = Uri.encodeQueryComponent(truncateForQuery(text));
     return Uri.parse('https://sozluk.gov.tr/?ara=$query');
   }
 }

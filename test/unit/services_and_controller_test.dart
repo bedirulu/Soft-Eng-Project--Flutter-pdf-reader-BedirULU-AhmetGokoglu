@@ -42,6 +42,28 @@ void main() {
       expect(gemini.host, 'gemini.google.com');
       expect(tdk.host, 'sozluk.gov.tr');
     });
+
+    test('enforces input length bounds, validates schemes, and sanitizes translate lang', () {
+      final String huge = 'A' * (AppConstants.maxPromptSourceLength + 400);
+      final String truncated = AiPromptBuilder.truncateForQuery(huge);
+      expect(truncated.length, AppConstants.maxPromptSourceLength);
+
+      expect(AiPromptBuilder.isAllowedWebUri(Uri.parse('https://chatgpt.com')), isTrue);
+      expect(AiPromptBuilder.isAllowedWebUri(Uri.parse('http://example.com')), isTrue);
+      expect(AiPromptBuilder.isAllowedWebUri(Uri.parse('javascript:alert(1)')), isFalse);
+      expect(AiPromptBuilder.isAllowedWebUri(Uri.parse('file:///etc/passwd')), isFalse);
+      expect(AiPromptBuilder.isAllowedWebUri(Uri.parse('data:text/html,<script>')), isFalse);
+
+      final Uri badLang = AiPromptBuilder.buildTranslateUri(
+        'test',
+        sourceLang: 'bad&inject=1',
+        targetLang: '../x',
+      );
+      expect(badLang.queryParameters['sl'], 'auto');
+      expect(badLang.queryParameters['tl'], 'tr');
+      expect(AiPromptBuilder.buildSearchUri('OOP', languageCode: 'en').queryParameters['q'], 'OOP meaning');
+      expect(AiPromptBuilder.buildSearchUri('OOP', languageCode: 'es').queryParameters['q'], 'OOP qué es');
+    });
   });
 
   group('ReportExporter', () {
@@ -110,6 +132,29 @@ void main() {
       expect(md, contains('# PDF Reader — Study Report'));
       expect(md, contains('## Highlights'));
       expect(md, contains('`Resilience`'));
+    });
+
+    test('neutralizes formula injection payloads in CSV export', () {
+      final String csv = ReportExporter.export(
+        format: ExportFormat.csv,
+        fileName: 'security.pdf',
+        bookmarks: <int>{},
+        vocabulary: <String>['=CMD()'],
+        notes: <StudyNote>[
+          StudyNote(
+            id: 'n1',
+            selectedText: '+1+1',
+            noteText: '@danger',
+            page: 1,
+            createdAt: DateTime.utc(2026, 12, 26),
+          ),
+        ],
+        highlights: <TextHighlight>[],
+        l10n: const AppLocalizations('en'),
+        exportedAt: DateTime.utc(2026, 12, 26),
+      );
+      expect(csv, contains("vocabulary,,'=CMD(),"));
+      expect(csv, contains("note,1,'+1+1,'@danger"));
     });
   });
 
@@ -224,6 +269,49 @@ void main() {
       controller.tickReadingSecond();
       expect(controller.stats.readingSeconds, 1);
       expect(controller.stats.silverTokens, 1);
+    });
+
+    test('manages vocabulary, deletion, and auto-scroll state transitions', () async {
+      await controller.openSamplePdf();
+      controller.handleDocumentLoaded(3);
+
+      await controller.addNote(selectedText: 'Cohesion', noteText: 'Keep cohesive');
+      await controller.addHighlight(
+        selectedText: 'Coupling',
+        colorName: 'Green',
+        colorValue: 0xFF69F0AE,
+      );
+      await controller.addVocabularyWord('Abstraction');
+      await controller.addVocabularyWord('Abstraction');
+      expect(controller.vocabulary, <String>['Abstraction']);
+
+      await controller.removeVocabularyWord('Abstraction');
+      await controller.deleteNote(controller.notes.first.id);
+      await controller.deleteHighlight(controller.highlights.first.id);
+      expect(controller.vocabulary, isEmpty);
+      expect(controller.notes, isEmpty);
+      expect(controller.highlights, isEmpty);
+
+      controller.toggleAutoScroll(() {});
+      expect(controller.isAutoScrolling, isTrue);
+      controller.stopAutoScroll();
+      expect(controller.isAutoScrolling, isFalse);
+    });
+
+    test('ALAC negative cases handle empty inputs and missing document safely', () async {
+      expect(controller.extractLoadedDocumentText(), isEmpty);
+      expect(controller.handleDocumentLoaded(0), isNull);
+
+      await controller.openSamplePdf();
+      await controller.addNote(selectedText: 'Empty test', noteText: '   ');
+      await controller.addVocabularyWord('   ');
+      expect(controller.notes, isEmpty);
+      expect(controller.vocabulary, isEmpty);
+
+      // Clamping out-of-range persisted page
+      await storage.saveLastPage('Software_Engineering_Study_Sample.pdf', 999);
+      await controller.openSamplePdf();
+      expect(controller.handleDocumentLoaded(3), 3);
     });
   });
 
